@@ -185,6 +185,8 @@ exports.login = async (req, res) => {
         }
         //user check exist or not
         const user = await User.findOne({email}).populate("additionalDetails");
+
+        
         if(!user) {
             return res.status(401).json({
                 success:false,
