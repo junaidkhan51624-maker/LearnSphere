@@ -3,7 +3,7 @@ require("dotenv").config();
 const User = require("../models/User");
 
 //auth
-const auth = async (req, res, next) => {
+exports.auth = async (req, res, next) => {
     try{
         //extract token
         const token = req.cookies.token 
@@ -42,7 +42,7 @@ const auth = async (req, res, next) => {
 }
 
 //isStudent
-const isStudent = async (req, res, next) => {
+exports.isStudent = async (req, res, next) => {
  try{
         if(req.user.accountType !== "Student") {
             return res.status(401).json({
@@ -62,7 +62,7 @@ const isStudent = async (req, res, next) => {
 
 
 //isInstructor
-const isInstructor = async (req, res, next) => {
+exports.isInstructor = async (req, res, next) => {
     try{
            if(req.user.accountType !== "Instructor") {
                return res.status(401).json({
@@ -82,8 +82,9 @@ const isInstructor = async (req, res, next) => {
 
 
 //isAdmin
-const  isAdmin = async (req, res, next) => {
-    try{
+exports.isAdmin = async (req, res, next) => {
+    try{    
+           console.log("Printing AccountType ", req.user.accountType);
            if(req.user.accountType !== "Admin") {
                return res.status(401).json({
                    success:false,
@@ -99,5 +100,3 @@ const  isAdmin = async (req, res, next) => {
        })
     }
    }
-
-   module.exports = {auth, isStudent, isInstructor, isAdmin};
