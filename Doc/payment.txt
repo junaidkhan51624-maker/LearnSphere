@@ -1,0 +1,36 @@
+Open Razorpay Dashboard
+Open Razorpay DashboardLog in or create your account.
+
+2. Enable Test Mode
+
+Find the Test Mode / Live Mode switch in your dashboard and select Test Mode.
+razorpay.com
+
+
+3. Open API Keys
+
+Navigate to:
+
+Account & Settings → API Keys
+codeonstring.com
+
+
+4. Generate API Keys
+
+Click Generate Test Key or Generate Key.
+
+Razorpay will provide two values:
+- Key ID: starts with rzp_test_
+- Key Secret: your private secret credential.
+Download or securely copy both immediately. The secret is generally displayed only when generated. 
+GitHub+1
+
+5. Add them to your backend .env
+RAZORPAY_KEY_ID=rzp_test_xxxxxxxxx
+RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx
+
+
+Don't put these credentials in React's environment variables or share them in chat.
+
+Important
+ We are using Test Mode, not Live Mode. Real customer payments will not be processed with these keys.
