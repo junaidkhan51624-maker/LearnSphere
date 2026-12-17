@@ -1,0 +1,201 @@
+LearnSphere Server: Mongoose Methods and Middleware
+===================================================
+
+This guide covers Mongoose patterns used by this server and common methods
+that are useful when working with its models.
+
+1. Core concepts
+----------------
+
+- A schema defines a document's fields, types, validation, references, and
+  options. The project schemas are in models/.
+- A model is created from a schema and provides database operations such as
+  find(), create(), and aggregate().
+- A document is one model instance. Methods such as save() operate on it.
+- ObjectId references use ref to name another model. populate() replaces a
+  reference with the related document(s).
+
+Examples from this project:
+
+- User, Course, Category, Section, SubSection, Profile, OTP, and review data
+  are represented by schemas and models.
+- User.additionalDetails references Profile; Course.courseContent references
+  Section; Category.courses references Course.
+- User uses { timestamps: true }, which adds createdAt and updatedAt fields.
+- OTP.createdAt has an expires value of 300 seconds, creating a MongoDB TTL
+  index. TTL cleanup is asynchronous, so a document may remain briefly beyond
+  five minutes.
+- Schemas use required, enum, trim, default, and index options for validation
+  and data modeling.
+
+2. Mongoose methods used in this project
+----------------------------------------
+
+Model.create(data)
+  Creates and saves a document. Used for users, OTPs, profiles, courses,
+  categories, sections, subsections, tags, and reviews.
+  Example: await Course.create({ courseName, instructor, ... });
+
+Model.find(filter)
+  Finds all matching documents and returns an array. An empty filter {} means
+  all documents. Used to list courses, categories, tags, and reviews.
+  Example: await Course.find({ status: "Published" });
+
+Model.findOne(filter)
+  Returns the first matching document or null. Used for email, OTP, token,
+  and duplicate-review lookups.
+  Example: await User.findOne({ email });
+
+Model.findById(id)
+  Finds one document by its _id, or returns null. Used to load courses, users,
+  profiles, and tags.
+  Example: await Course.findById(courseId);
+
+Model.findByIdAndUpdate(id, update, options)
+  Finds a document by _id and updates it. The project commonly uses { new:
+  true } to return the updated document.
+  Example: await Section.findByIdAndUpdate(id, { sectionName }, { new: true });
+
+Model.findOneAndUpdate(filter, update, options)
+  Finds by a filter and updates the matching document. Used for payment
+  enrollment and password-reset changes.
+  Example: await User.findOneAndUpdate({ _id: userId }, { $push: { courses:
+  courseId } }, { new: true });
+
+Document.save()
+  Persists changes made to a loaded document. Used when updating a profile.
+  Example: profile.about = about; await profile.save();
+
+Query.sort() and Query.limit()
+  sort() orders query results; limit() caps the number returned. The OTP
+  lookup sorts newest-first and limits the result to one document.
+  Example: await OTP.find({ email }).sort({ createdAt: -1 }).limit(1);
+
+Query.populate(path)
+  Loads referenced documents for ObjectId fields with a schema ref. Used to
+  load profile details, course details, and review authors.
+  Example: await User.findOne({ email }).populate("additionalDetails");
+
+Query.exec()
+  Executes a query and returns a promise. Queries can also be awaited directly.
+  Example: await Course.findById(id).populate("instructor").exec();
+
+Model.aggregate(pipeline)
+  Runs an aggregation pipeline for grouping, calculations, and transformations.
+  The reviews controller uses it to calculate average ratings and counts.
+  Aggregation results are plain objects, not hydrated Mongoose documents.
+
+mongoose.Types.ObjectId(value)
+  Constructs an ObjectId, used by this project when comparing IDs or building
+  aggregation filters.
+
+3. Common additional model methods
+----------------------------------
+
+Model.exists(filter)
+  Checks whether a matching document exists without loading the full document.
+  Useful for duplicate checks or authorization preconditions.
+  Example: const found = await User.exists({ email });
+
+Model.countDocuments(filter)
+  Counts documents matching a filter. Useful for pagination totals or dashboard
+  metrics.
+  Example: const total = await Course.countDocuments({ status: "Published" });
+
+Model.findOneAndDelete(filter)
+  Finds and deletes one matching document, returning the deleted document.
+  Useful when the caller needs the removed record.
+
+Model.deleteOne(filter) / Model.deleteMany(filter)
+  Delete one matching record or all matching records. Use a narrow filter and
+  verify the deletion result when the operation is important.
+
+Model.updateOne(filter, update, options) / Model.updateMany(...)
+  Update one matching document or many. Set { runValidators: true } when update
+  validators should run; update validators are not enabled by default.
+
+Model.distinct(field, filter)
+  Returns unique values for a field. Useful for filters such as unique course
+  categories or statuses.
+
+Query.select(fields)
+  Selects only needed fields, useful for reducing response size and avoiding
+  retrieving sensitive fields such as password.
+  Example: await User.findById(id).select("firstName email");
+
+Query.lean()
+  Returns plain JavaScript objects rather than Mongoose documents. Useful for
+  read-only endpoints where document methods and change tracking are not needed.
+
+Model.insertMany(records)
+  Inserts multiple documents efficiently. Note that its validation and
+  middleware behavior differs from calling save() on each document; check the
+  Mongoose version's behavior before relying on save hooks.
+
+4. Schema middleware (hooks)
+----------------------------
+
+Middleware runs before or after a Mongoose operation. Register hooks on the
+schema before compiling it with mongoose.model().
+
+pre("save")
+  Runs before a document is saved. Common uses include deriving fields,
+  validation-dependent preparation, and password hashing.
+
+post("save")
+  Runs after a document has been saved. Common uses include non-blocking
+  follow-up work or notifications that should happen only after persistence.
+
+Project example:
+  models/OTP.js registers OTPSchema.pre("save"). For a new OTP document
+  (this.isNew), it sends a verification email before the save completes.
+  Because this work is tied to save(), calls such as updateOne() or
+  findOneAndUpdate() do not trigger this save hook.
+
+For new asynchronous hooks, use one completion style consistently: either an
+async function that returns/throws, or callback middleware that calls next().
+Avoid mixing async/await with next(); a rejected promise or missed next() can
+cause an operation to fail or remain pending.
+
+Query middleware is separate from document middleware. For example,
+pre("findOneAndUpdate") can inspect or change a findOneAndUpdate query, but it
+does not behave like pre("save"). Register the hook needed for the specific
+operation being used.
+
+5. Instance methods and static methods
+--------------------------------------
+
+Instance methods belong to one document and are defined on schema.methods.
+They are useful for behavior that uses a specific document's fields.
+
+  schema.methods.displayName = function () {
+    return `${this.firstName} ${this.lastName}`;
+  };
+  const user = await User.findById(userId);
+  const name = user.displayName();
+
+Static methods belong to the model and are defined on schema.statics. They are
+useful for reusable model-level queries.
+
+  schema.statics.findPublished = function () {
+    return this.find({ status: "Published" });
+  };
+  const courses = await Course.findPublished();
+
+Neither custom instance nor static methods are currently defined in the
+project's model files; these examples show how to add them when a shared
+model-level operation is needed.
+
+6. Safe usage reminders
+-----------------------
+
+- Handle a missing result from findOne() or findById(); it may be null.
+- Use filters that identify the intended documents, especially for update and
+  delete methods.
+- Use { runValidators: true } on update operations when schema update
+  validation is required.
+- Use { new: true } when findOneAndUpdate() should return the updated document.
+- Use populate() only for schema paths with a correct ref.
+- Aggregation pipelines do not automatically cast string IDs in the same way
+  as ordinary model queries; construct ObjectIds when required.
+- Keep secrets out of selected fields and API responses.

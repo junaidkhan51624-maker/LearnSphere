@@ -1,0 +1,7 @@
+1 try with otp
+2 signup
+3 login
+4 profile , additional info
+5 upsate profile
+6 get all detal
+7 password set
