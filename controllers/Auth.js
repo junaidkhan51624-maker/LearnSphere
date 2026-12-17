@@ -4,7 +4,7 @@ const otpGenerator = require("otp-generator");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
-
+const Profile = require("../models/Profile");
 
 
 //sendOTP
@@ -114,7 +114,6 @@ exports.signUp = async (req, res) => {
 
         //find most recent OTP stored for the user
         const recentOtp = await OTP.find({email}).sort({createdAt:-1}).limit(1);
-        console.log(recentOtp);
         //validate OTP
         if(recentOtp.length == 0) {
             //OTP not found
@@ -122,7 +121,7 @@ exports.signUp = async (req, res) => {
                 success:false,
                 message:'OTPP Found',
             })
-        } else if(otp !== recentOtp.otp) {
+        } else if(otp !== recentOtp[0].otp) {
             //Invalid OTP
             return res.status(400).json({
                 success:false,
@@ -133,7 +132,6 @@ exports.signUp = async (req, res) => {
 
         //Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
-
         //entry create in DB
 
         const profileDetails = await Profile.create({
@@ -142,6 +140,7 @@ exports.signUp = async (req, res) => {
             about:null,
             contactNumer:null,
         });
+        console.log("Profile Details: ", firstName, lastName, email, contactNumber, accountType, profileDetails._id);
 
         const user = await User.create({
             firstName,
@@ -151,7 +150,7 @@ exports.signUp = async (req, res) => {
             password:hashedPassword,
             accountType,
             additionalDetails:profileDetails._id,
-            image: `https://api.dicebear.com/5.x/initials/svg?seed=${firstname} ${lastName}`,
+            image: `https://api.dicebear.com/5.x/initials/svg?seed=${firstName} ${lastName}`,
         })
 
         //return res
@@ -176,6 +175,7 @@ exports.login = async (req, res) => {
     try {
         //get data from req body
         const {email, password} = req.body;
+        
         // validation data
         if(!email || !password) {
             return res.status(403). json({
@@ -242,7 +242,6 @@ exports.changePassword = async (req, res) => {
     //get data from req body
     //get oldPassword, newPassword, confirmNewPassowrd
     //validation
-
     //update pwd in DB
     //send mail - Password updated
     //return response
