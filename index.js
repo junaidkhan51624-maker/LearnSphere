@@ -14,13 +14,14 @@ const fileUpload = require("express-fileupload");
 const dotenv = require("dotenv");
 
 dotenv.config();
-const PORT = process.env.PORT || 4000;
+const PORT = process.env.PORT || 7000;
 
 //database connect
 database.connect();
 //middlewares
 app.use(express.json());
 app.use(cookieParser());
+
 app.use(
 	cors({
 		origin:"http://localhost:3000",
